@@ -135,6 +135,7 @@ const refs: ToolbarRefs = {
   toolPreviewCanvas: null,
   toolPreviewContext: null,
   guidesButton: null,
+  autoDrawButton: null,
   guidesPanelSlot: null,
 }
 
@@ -182,6 +183,11 @@ const leaveGuidesParamsMode = () => {
 
 export const syncGuidesToolbarChrome = () => {
   refs.guidesButton?.classList.toggle('selected', isGuidesActive(guidesState))
+}
+
+export const syncAutoDrawToolbarChrome = (active: boolean) => {
+  refs.autoDrawButton?.classList.toggle('selected', active)
+  refs.autoDrawButton?.setAttribute('aria-pressed', active ? 'true' : 'false')
 }
 
 export const closeParams = () => {
@@ -509,9 +515,12 @@ const addOptionButtonsGroup = (
 ) => {
   const wrapper = createDom('editor-toolbar__options-group')
   const items = [...buttons]
-  if (side === 'center' && refs.guidesButton) {
+  if (side === 'center') {
     const insertIndex = items.length >= 2 ? items.length - 2 : items.length
-    items.splice(insertIndex, 0, refs.guidesButton)
+    const injected = [refs.autoDrawButton, refs.guidesButton].filter(
+      (button): button is HTMLElement => Boolean(button)
+    )
+    if (injected.length) items.splice(insertIndex, 0, ...injected)
   }
   for (const button of items) {
     button.classList.add('editor-toolbar__button')
@@ -591,6 +600,10 @@ const initDom = async (container: HTMLElement) => {
   setGuidesParamsInactivityBumper(bumpGuidesParamsInactivityTimeout)
   setGuidesToolbarSyncHandler(syncGuidesToolbarChrome)
   syncGuidesToolbarChrome()
+  refs.autoDrawButton?.addEventListener(Params.eventStart, (e) => {
+    preventDefault(e)
+    editorCalls.toggleAutoDraw()
+  })
   refs.guidesButton?.addEventListener(Params.eventStart, (e) => {
     preventDefault(e)
     editorCalls.closeResizeModeIfNeeded()

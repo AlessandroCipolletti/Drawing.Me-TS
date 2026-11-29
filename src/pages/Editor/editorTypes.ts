@@ -447,6 +447,7 @@ export interface EditorState {
   textMode: TextModeState
   pipette: PipetteState
   colorDrop: ColorDropState
+  autoDrawActive: boolean
   currentLayerGCO: GlobalCompositeOperation
   currentToolGCO?: GlobalCompositeOperation
   currentLayerIsActive: boolean
@@ -498,6 +499,8 @@ export interface PointerTouchEvent {
   azimuthAngle?: number
   twist?: number
   hasTwist?: boolean
+  /** Fake pencil sample from auto-draw. Must not switch the device into stylus pan mode. */
+  synthetic?: boolean
   rotationAngle?: number
   timeStamp?: number
   touches?: PointerTouchEvent[]
@@ -711,6 +714,7 @@ export const createInitialEditorState = (
     active: false,
     fillHex: '',
   },
+  autoDrawActive: false,
   currentLayerGCO: 'source-over',
   currentToolGCO: 'source-over',
   currentLayerIsActive: true,

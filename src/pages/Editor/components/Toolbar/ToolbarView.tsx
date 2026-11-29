@@ -23,6 +23,7 @@ export interface ToolbarRefs {
   toolPreviewCanvas: HTMLCanvasElement | null
   toolPreviewContext: ExtendedCanvasContext | null
   guidesButton: HTMLElement | null
+  autoDrawButton: HTMLElement | null
   guidesPanelSlot: HTMLElement | null
 }
 
@@ -106,6 +107,18 @@ export const ToolbarView = ({ refs }: { refs: ToolbarRefs }) => (
               refs.alphaLabel = el
             }}
           />
+        </div>
+        <div
+          class="editor-toolbar__button"
+          role="button"
+          aria-label="Random drawing"
+          aria-pressed="false"
+          title="Random drawing"
+          ref={(el) => {
+            refs.autoDrawButton = el
+          }}
+        >
+          <div class="editor-toolbar__auto-draw-icon svg-icon-random svg-icon-dark" />
         </div>
         <div
           class="editor-toolbar__button"

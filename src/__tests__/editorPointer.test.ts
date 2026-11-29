@@ -1041,3 +1041,61 @@ describe('Editor pointer dispatch & coalesced 120Hz stroke safety net', () => {
     expect(guideOps.some((op) => op.startsWith('draw:'))).toBe(false)
   })
 })
+
+describe('auto draw input lock', () => {
+  const drawing = {
+    isResizing: false,
+    resizeModeActive: false,
+    currentDeviceHasStylus: true,
+    touchType: TOUCH_TYPE_STYLUS,
+    hasZoom: true,
+    isZooming: false,
+    toolName: 'pencil',
+    currentLayerIsActive: true,
+  }
+
+  it('drops pen and finger drawing but keeps pan and drag-zoom', () => {
+    expect(resolveTouchStartAction({ ...drawing, autoDrawActive: true })).toBe('none')
+    expect(
+      resolveTouchStartAction({
+        ...drawing,
+        autoDrawActive: true,
+        touchType: TOUCH_TYPE_FINGER,
+      })
+    ).toBe('dragZoom')
+    expect(resolveTouchMoveAction({ ...drawing, autoDrawActive: true })).toBe('none')
+    expect(
+      resolveTouchMoveAction({
+        ...drawing,
+        autoDrawActive: true,
+        touchType: TOUCH_TYPE_FINGER,
+        isZooming: true,
+      })
+    ).toBe('dragZoom')
+    expect(resolveTouchEndAction({ ...drawing, autoDrawActive: true })).toBe('none')
+    expect(
+      resolveTouchEndAction({
+        ...drawing,
+        autoDrawActive: true,
+        isZooming: true,
+      })
+    ).toBe('dragZoom')
+
+    const prevIsDesktop = Params.isDesktop
+    try {
+      Params.isDesktop = true
+      expect(
+        resolveTouchStartAction({
+          ...drawing,
+          autoDrawActive: true,
+          desktopCanvasPanMode: true,
+          pointerType: 'mouse',
+          touchType: 'mouse',
+          currentDeviceHasStylus: false,
+        })
+      ).toBe('panCanvas')
+    } finally {
+      Params.isDesktop = prevIsDesktop
+    }
+  })
+})

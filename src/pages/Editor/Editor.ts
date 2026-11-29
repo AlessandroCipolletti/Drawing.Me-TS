@@ -128,6 +128,8 @@ import {
 } from './editorStrokeSession'
 import { createEditorPointerHandlers } from './editorPointerRouter'
 import { createColorDropController } from './colorDropController'
+import { createAutoDrawController, type AutoDrawController } from './autoDraw/autoDrawController'
+import { setAutoDrawHistoryStop } from './autoDraw/autoDrawBridge'
 import { editorCalls, registerEditorCalls } from './editorCalls'
 import { findValueWithMagnetism } from './editorUtils'
 import { currentCanvasHasZoom, registerCanvasZoomCheck } from './editorCanvasZoom'
@@ -172,6 +174,7 @@ let lastActiveDrawingId: number | false = false
 let pointerCleanup: (() => void) | null = null
 let activeStrokeSession: ReturnType<typeof createEditorStrokeSession> | null = null
 let activeColorDropController: ReturnType<typeof createColorDropController> | null = null
+let autoDrawController: AutoDrawController | null = null
 
 const setLastActiveDrawingId = (id: number) => {
   lastActiveDrawingId = id
@@ -320,15 +323,25 @@ const bindEditorInput = () => {
       strokeSession.performBucketFill(x, y, color, undefined, sendForCoworking),
   })
   registerEditorCalls({
-    beginColorDropFromSwatch: (hex, clientX, clientY) =>
-      activeColorDropController?.beginColorDropFromSwatch(hex, clientX, clientY),
+    beginColorDropFromSwatch: (hex, clientX, clientY) => {
+      void autoDrawController?.stop()
+      activeColorDropController?.beginColorDropFromSwatch(hex, clientX, clientY)
+    },
     updateColorDropPointer: (clientX, clientY) =>
       activeColorDropController?.updateColorDropPointer(clientX, clientY),
     endColorDropPointer: (clientX, clientY) =>
       activeColorDropController?.endColorDropPointer(clientX, clientY),
     cancelColorDrop: () => activeColorDropController?.cancelColorDrop(),
     isColorDropActive: () => activeColorDropController?.isColorDropActive() ?? false,
+    toggleAutoDraw: () => autoDrawController?.toggle(),
   })
+  autoDrawController = createAutoDrawController({
+    state,
+    initialCanvas: initialState.canvas,
+    session: strokeSession,
+    onActiveChange: (active) => Toolbar.syncAutoDrawToolbarChrome(active),
+  })
+  setAutoDrawHistoryStop((commit) => autoDrawController?.stop({ commit }) ?? Promise.resolve())
   const snapLayerResizePoint = (x: number, y: number): [number, number] => {
     if (!state.resizeMode.useMagnetism) return [x, y]
     const magnetismCoords = Layers.getMagnetismCoords()
@@ -694,6 +707,9 @@ export const open = async (
 }
 
 export const close = async () => {
+  void autoDrawController?.stop()
+  autoDrawController = null
+  setAutoDrawHistoryStop(() => Promise.resolve())
   activeStrokeSession?.dismissQuickShape()
   activeStrokeSession = null
   activeColorDropController?.cancelColorDrop()
@@ -735,11 +751,15 @@ registerEditorFacade({
   toggleFullscreen,
   changePaper: (paper) => compositorChangePaper(refs, paper),
   clear: () => {
+    void autoDrawController?.stop()
     activeStrokeSession?.dismissQuickShape()
     Layers.clearCurrentLayer()
   },
   setTool: (tool: Partial<CurrentToolProps>) => {
     activeStrokeSession?.dismissQuickShape()
+    if (autoDrawController?.isActive() && tool.name && tool.name !== state.currentToolProps.name) {
+      void autoDrawController.stop()
+    }
     applyToolSelection(state, initialState.canvas, refs, coordsAreInsideLayer, tool)
   },
   setToolColor,
@@ -757,12 +777,16 @@ registerEditorFacade({
   },
   hideDragBox: () => compositorHideDragBox(state, refs),
   showDragBox: (x, y, w, h, useMagnetism) => {
+    void autoDrawController?.stop()
     activeStrokeSession?.dismissQuickShape()
     compositorShowDragBox(state, refs, x, y, w, h, useMagnetism)
   },
   flushPendingResizeFrame: () => compositorFlushPendingResizeFrame(state, refs),
   setLassoModeActive: (active, isWand) => {
-    if (active) activeStrokeSession?.dismissQuickShape()
+    if (active) {
+      void autoDrawController?.stop()
+      activeStrokeSession?.dismissQuickShape()
+    }
     compositorSetLassoModeActive(state, refs, active, isWand)
   },
   setLassoModeIsWand: (isWand) => compositorSetLassoModeIsWand(state, isWand),

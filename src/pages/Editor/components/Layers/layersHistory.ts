@@ -1,6 +1,7 @@
 import History from 'modules/History'
 import * as Coworking from 'modules/Coworking'
 import { editorFacade } from 'pages/Editor/editorFacade'
+import { stopAutoDrawForHistory } from 'pages/Editor/autoDraw/autoDrawBridge'
 import { findImageContentCoords } from 'utils/imageUtils'
 import { fillCanvasWithImage } from 'utils/canvasUtils'
 import { cloneTextSpec, resolveRestoredTextSpec } from 'pages/Editor/text/textSpec'
@@ -718,6 +719,7 @@ export const doUndoForUser = async (userId: string) => {
 }
 
 export const undoLayers = async () => {
+  await stopAutoDrawForHistory(true)
   editorFacade.dismissQuickShape()
   const hasDoneUndo = await doUndoForUser(Coworking.getUserId())
   updateUndoRedoButtons()
@@ -822,6 +824,7 @@ export const doRedoForUser = async (userId: string) => {
 }
 
 export const redoLayers = async () => {
+  await stopAutoDrawForHistory(false)
   editorFacade.dismissQuickShape()
   const hasDoneRedo = await doRedoForUser(Coworking.getUserId())
   updateUndoRedoButtons()

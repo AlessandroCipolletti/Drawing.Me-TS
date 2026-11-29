@@ -53,7 +53,15 @@ const isDesktopCanvasPan = (params: {
 }): boolean =>
   Boolean(Params.isDesktop && params.desktopCanvasPanMode && params.pointerType === 'mouse')
 
-export const resolveTouchStartAction = (params: {
+const restrictTouchActionForAutoDraw = (
+  action: TouchDispatchAction,
+  autoDrawActive?: boolean
+): TouchDispatchAction => {
+  if (!autoDrawActive) return action
+  return action === 'panCanvas' || action === 'dragZoom' ? action : 'none'
+}
+
+const resolveTouchStartActionUnrestricted = (params: {
   colorDropActive?: boolean
   isResizing: boolean
   resizeModeActive: boolean
@@ -94,7 +102,14 @@ export const resolveTouchStartAction = (params: {
   return 'none'
 }
 
-export const resolveTouchMoveAction = (params: {
+export const resolveTouchStartAction = (
+  params: Parameters<typeof resolveTouchStartActionUnrestricted>[0] & {
+    autoDrawActive?: boolean
+  }
+): TouchDispatchAction =>
+  restrictTouchActionForAutoDraw(resolveTouchStartActionUnrestricted(params), params.autoDrawActive)
+
+const resolveTouchMoveActionUnrestricted = (params: {
   colorDropActive?: boolean
   isResizing: boolean
   resizeModeActive: boolean
@@ -135,7 +150,14 @@ export const resolveTouchMoveAction = (params: {
   return 'none'
 }
 
-export const resolveTouchEndAction = (params: {
+export const resolveTouchMoveAction = (
+  params: Parameters<typeof resolveTouchMoveActionUnrestricted>[0] & {
+    autoDrawActive?: boolean
+  }
+): TouchDispatchAction =>
+  restrictTouchActionForAutoDraw(resolveTouchMoveActionUnrestricted(params), params.autoDrawActive)
+
+const resolveTouchEndActionUnrestricted = (params: {
   colorDropActive?: boolean
   isResizing: boolean
   resizeModeActive: boolean
@@ -167,6 +189,13 @@ export const resolveTouchEndAction = (params: {
   if (params.currentLayerIsActive) return 'step'
   return 'none'
 }
+
+export const resolveTouchEndAction = (
+  params: Parameters<typeof resolveTouchEndActionUnrestricted>[0] & {
+    autoDrawActive?: boolean
+  }
+): TouchDispatchAction =>
+  restrictTouchActionForAutoDraw(resolveTouchEndActionUnrestricted(params), params.autoDrawActive)
 
 export interface PointerRouterDeps {
   state: EditorState
@@ -522,6 +551,7 @@ export const createEditorPointerHandlers = (deps: PointerRouterDeps) => {
       hasZoom: currentCanvasHasZoom(),
       toolName: state.currentToolProps.name,
       currentLayerIsActive: state.currentLayerIsActive,
+      autoDrawActive: state.autoDrawActive,
     })
     if (action !== 'none') {
       Tools.closeVersions()
@@ -651,6 +681,7 @@ export const createEditorPointerHandlers = (deps: PointerRouterDeps) => {
         touchType: touchEvent?.touchType,
         toolName: state.currentToolProps.name,
         currentLayerIsActive: state.currentLayerIsActive,
+        autoDrawActive: state.autoDrawActive,
       })
       if (action === 'panCanvas') onPanCanvasTouchMove(touchEvent)
       else if (action === 'dragLayer') onDragLayerContentTouchMove(touchEvent)
@@ -729,6 +760,7 @@ export const createEditorPointerHandlers = (deps: PointerRouterDeps) => {
       isZooming: state.currentTouch.isZooming,
       toolName: state.currentToolProps.name,
       currentLayerIsActive: state.currentLayerIsActive,
+      autoDrawActive: state.autoDrawActive,
     })
     if (action === 'panCanvas') onPanCanvasTouchEnd()
     else if (action === 'dragLayer') onDragLayerContentTouchEnd(e)

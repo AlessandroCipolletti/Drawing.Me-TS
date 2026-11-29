@@ -5,7 +5,12 @@ import * as Layers from './components/Layers'
 import * as Tools from './components/Tools'
 import { spacing } from 'main/Theme'
 import { getEventCoordX, getEventCoordY, getDomRect } from 'utils/domUtils'
-import { round, getNumberInBetween, getOriginalCoordsFromScaleRotation } from 'utils/mathUtils'
+import {
+  round,
+  getNumberInBetween,
+  getOriginalCoordsFromScaleRotation,
+  convertAngleDegToRad,
+} from 'utils/mathUtils'
 import { init as initCanvasUtils } from 'utils/canvasUtils'
 import { updateEditorZoomGlobalState, initCanvasOffset } from './editorUtils'
 import { EditorRefs } from './EditorView'
@@ -439,4 +444,32 @@ export const getEditorChildCenterCoords = (
     )
   }
   return [round(centerX * Params.pxScale, 1), round(centerY * Params.pxScale, 1)]
+}
+
+/** Inverse of getMouseCoords: backing-store canvas px to viewport client px. */
+export const canvasToClientCoords = (
+  state: EditorState,
+  initialCanvas: EditorCanvasState,
+  canvasX: number,
+  canvasY: number
+): { clientX: number; clientY: number } => {
+  const pxScale = Params.pxScale || 1
+  const cssX = canvasX / pxScale
+  const cssY = canvasY / pxScale
+  let relX = cssX
+  let relY = cssY
+  if (isCanvasZoomed(state, initialCanvas)) {
+    const scale = state.canvas.scale || 1
+    const rad = convertAngleDegToRad(state.canvas.rotation)
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    const scaledX = cssX * scale
+    const scaledY = cssY * scale
+    relX = scaledX * cos - scaledY * sin + state.canvas.originCoordX
+    relY = scaledX * sin + scaledY * cos + state.canvas.originCoordY
+  }
+  return {
+    clientX: relX + state.canvas.offset.left,
+    clientY: relY + state.canvas.offset.top,
+  }
 }

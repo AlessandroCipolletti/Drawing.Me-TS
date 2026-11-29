@@ -26,6 +26,7 @@ export interface EditorCalls {
   cancelColorDrop: () => void
   isColorDropActive: () => boolean
   cancelColorPickerLongPress: () => void
+  toggleAutoDraw: () => void
 }
 
 export const editorCalls = {} as EditorCalls

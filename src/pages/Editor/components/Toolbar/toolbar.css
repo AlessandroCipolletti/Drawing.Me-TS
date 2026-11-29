@@ -232,7 +232,8 @@
   width: 4.1rem;
   text-align: center;
 }
-.editor-toolbar__guides-icon {
+.editor-toolbar__guides-icon,
+.editor-toolbar__auto-draw-icon {
   width: 2.3rem !important;
   height: 2.3rem !important;
 }

@@ -127,7 +127,11 @@ export const updateCurrentTouchType = (state: EditorState, touchEvent?: PointerT
   state.currentTouch.type =
     touchEvent?.touchType === TOUCH_TYPE_STYLUS ? TOUCH_TYPE_STYLUS : TOUCH_TYPE_FINGER
   state.currentTouch.touchType = state.currentTouch.type
-  if (!state.currentDeviceHasStylus && state.currentTouch.type === TOUCH_TYPE_STYLUS) {
+  if (
+    !touchEvent?.synthetic &&
+    !state.currentDeviceHasStylus &&
+    state.currentTouch.type === TOUCH_TYPE_STYLUS
+  ) {
     state.currentDeviceHasStylus = true
   }
 }
@@ -532,27 +536,39 @@ export const createEditorStrokeSession = (deps: StrokeSessionDeps) => {
     refs.contextForLine?.restore()
   }
 
-  const commitHistoryAndRefreshLasso = () => {
-    void Layers.addLayerHistoryContentChangedStep().then(() => {
+  const commitHistoryAndRefreshLasso = (): Promise<void> =>
+    Layers.addLayerHistoryContentChangedStep().then(() => {
       if (Layers.hasActiveLassoSelection()) {
         void Layers.refreshActiveLassoSelection()
       }
     })
-  }
 
   const saveStepHistory = () => {
     if (pendingHistoryRafId !== null) {
       cancelAnimationFrame(pendingHistoryRafId)
       pendingHistoryRafId = null
     }
-    commitHistoryAndRefreshLasso()
+    void commitHistoryAndRefreshLasso()
   }
 
   const flushPendingHistorySave = () => {
     if (pendingHistoryRafId === null) return
     cancelAnimationFrame(pendingHistoryRafId)
     pendingHistoryRafId = null
-    commitHistoryAndRefreshLasso()
+    void commitHistoryAndRefreshLasso()
+  }
+
+  const cancelPendingStrokeHistory = () => {
+    if (pendingHistoryRafId === null) return
+    cancelAnimationFrame(pendingHistoryRafId)
+    pendingHistoryRafId = null
+  }
+
+  const flushPendingStrokeHistory = (): Promise<void> => {
+    if (pendingHistoryRafId === null) return Promise.resolve()
+    cancelAnimationFrame(pendingHistoryRafId)
+    pendingHistoryRafId = null
+    return commitHistoryAndRefreshLasso()
   }
 
   const scheduleSaveStepHistory = () => {
@@ -1246,6 +1262,7 @@ export const createEditorStrokeSession = (deps: StrokeSessionDeps) => {
   }
 
   const makeTouchStartNearRuler = (touchEvent: PointerTouchEvent, x: number, y: number) => {
+    if (state.autoDrawActive) return
     if (
       state.currentTouch.isDown === false &&
       state.currentLayerIsActive &&
@@ -1271,6 +1288,7 @@ export const createEditorStrokeSession = (deps: StrokeSessionDeps) => {
   }
 
   const makeTouchMoveNearRuler = (touchEvent: PointerTouchEvent, x: number, y: number) => {
+    if (state.autoDrawActive) return
     if (state.currentTouch.isDown && refs.layerContext) {
       updateCurrentTouchData(state, touchEvent, Params.eventMove, x, y)
       handleTouchMoveStep(refs.layerContext, true)
@@ -1284,7 +1302,7 @@ export const createEditorStrokeSession = (deps: StrokeSessionDeps) => {
     maybeX?: number,
     maybeY?: number
   ) => {
-    if (!refs.layerContext) return
+    if (state.autoDrawActive || !refs.layerContext) return
     if (typeof touchOrX === 'object' && typeof maybeX === 'number' && typeof maybeY === 'number') {
       updateCurrentTouchData(state, touchOrX, Params.eventEnd, maybeX, maybeY)
     } else if (typeof touchOrX === 'number' && touchOrX !== 0 && typeof maybeX === 'number') {
@@ -1348,5 +1366,7 @@ export const createEditorStrokeSession = (deps: StrokeSessionDeps) => {
     applyQuickShapeVariant,
     dismissQuickShape,
     performBucketFill,
+    flushPendingStrokeHistory,
+    cancelPendingStrokeHistory,
   }
 }
