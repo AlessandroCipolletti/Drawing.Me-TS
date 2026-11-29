@@ -1,0 +1,100 @@
+.auto-draw-modal {
+  position: fixed;
+  z-index: 1400;
+  top: 6.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(26rem, calc(100vw - 1.6rem));
+  pointer-events: none;
+}
+
+.auto-draw-modal__card {
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 0.85rem 1rem 1rem;
+  border-radius: 1.15rem;
+  background: var(--editor-capsule-bg, #fff);
+  border: 0.5px solid rgba(15, 23, 42, 0.22);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+  opacity: 1;
+  position: relative;
+  max-height: calc(100vh - 8rem);
+  overflow: auto;
+}
+
+.auto-draw-modal__columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 1.2rem;
+}
+
+@media (min-width: 860px) {
+  .auto-draw-modal {
+    width: min(52rem, calc(100vw - 2 * var(--editor-tools-width, 5rem) - 2rem));
+  }
+
+  .auto-draw-modal__columns {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.auto-draw-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+  font-family: 'Poppins-Medium', sans-serif;
+  font-size: 1.15rem;
+  color: var(--text-primary, #0f172a);
+}
+
+.auto-draw-modal__close {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-primary, #0f172a);
+}
+
+.auto-draw-modal__row {
+  margin-bottom: 0.7rem;
+}
+
+.auto-draw-modal__label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+  font-family: 'Poppins-Medium', sans-serif;
+  font-size: 0.95rem;
+  color: var(--text-primary, #0f172a);
+}
+
+.auto-draw-modal__slider.horizontal-slider {
+  display: block;
+  width: 100%;
+  height: 0.42rem;
+}
+
+.auto-draw-modal__slider.horizontal-slider > div {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.auto-draw-modal__run {
+  margin-top: 0.35rem;
+  height: 3.1rem;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--editor-active-bg, #0f172a);
+  color: #fff;
+  font-family: 'Poppins-Medium', sans-serif;
+  font-size: 1.05rem;
+  cursor: pointer;
+}

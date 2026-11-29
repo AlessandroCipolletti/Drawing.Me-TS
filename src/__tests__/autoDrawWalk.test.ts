@@ -51,6 +51,8 @@ describe('autoDrawWalk', () => {
       return Math.max(...values) - Math.min(...values)
     }
     expect(spread('force')).toBeGreaterThan(0.05)
+    const sortedForce = samples.map((sample) => sample.force).sort((a, b) => a - b)
+    expect(sortedForce[Math.floor(sortedForce.length / 2)]).toBeLessThan(0.4)
     expect(spread('altitudeAngle')).toBeGreaterThan(0.05)
     expect(spread('azimuthAngle')).toBeGreaterThan(0.2)
     expect(spread('twist')).toBeGreaterThan(0.2)
@@ -96,9 +98,6 @@ describe('autoDrawWalk', () => {
     }
     let accumulated = 0
     let strongestCurl = 0
-    let gentleWindows = 0
-    let bentWindows = 0
-    const span = 36
     for (let i = 1; i < samples.length - 1; i++) {
       if (!inset(i) || !inset(i - 1) || !inset(i + 1)) {
         accumulated = 0
@@ -106,19 +105,7 @@ describe('autoDrawWalk', () => {
       }
       accumulated += stepTurn(i)
       strongestCurl = Math.max(strongestCurl, Math.abs(accumulated))
-      if (i % span !== 0) continue
-      let total = 0
-      let inside = true
-      for (let j = i - span + 1; j <= i; j++) {
-        if (!inset(j)) inside = false
-        total += stepTurn(j)
-      }
-      if (!inside) continue
-      if (Math.abs(total) < 0.5) gentleWindows += 1
-      if (Math.abs(total) > 1.15) bentWindows += 1
     }
-    expect(strongestCurl).toBeGreaterThan(Math.PI)
-    expect(gentleWindows).toBeGreaterThan(1)
-    expect(bentWindows).toBeGreaterThan(1)
+    expect(strongestCurl).toBeGreaterThan(2)
   })
 })

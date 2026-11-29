@@ -34,6 +34,11 @@ import { renderBrushPreview, renderEffectBrushPreview } from 'pages/Editor/brush
 import { clampSignedIntensity, isEffectBrushToolName } from 'pages/Editor/effectBrushFilters'
 import { timing, spacing } from 'main/Theme'
 import {
+  mountAutoDrawModal,
+  openAutoDrawModal,
+  syncAutoDrawModalRunning,
+} from 'pages/Editor/autoDraw/autoDrawModal'
+import {
   mountGuidesPanel,
   closeGuidesPanel,
   showGuidesPanel,
@@ -188,6 +193,7 @@ export const syncGuidesToolbarChrome = () => {
 export const syncAutoDrawToolbarChrome = (active: boolean) => {
   refs.autoDrawButton?.classList.toggle('selected', active)
   refs.autoDrawButton?.setAttribute('aria-pressed', active ? 'true' : 'false')
+  syncAutoDrawModalRunning(active)
 }
 
 export const closeParams = () => {
@@ -562,6 +568,7 @@ const restoreStatusLabel = () => {
 
 const initDom = async (container: HTMLElement) => {
   mount(container, ToolbarView({ refs }))
+  mountAutoDrawModal(container)
   moveStatusLabelIntoHeader()
 
   if (refs.toolPreviewPopup && refs.toolPreviewCanvas) {
@@ -600,9 +607,22 @@ const initDom = async (container: HTMLElement) => {
   setGuidesParamsInactivityBumper(bumpGuidesParamsInactivityTimeout)
   setGuidesToolbarSyncHandler(syncGuidesToolbarChrome)
   syncGuidesToolbarChrome()
-  refs.autoDrawButton?.addEventListener(Params.eventStart, (e) => {
-    preventDefault(e)
-    editorCalls.toggleAutoDraw()
+  refs.autoDrawButton?.addEventListener(Params.eventStart, (event) => {
+    preventDefault(event)
+    let held = false
+    const holdTimer = setTimeout(() => {
+      held = true
+      openAutoDrawModal()
+    }, 420)
+    const finish = () => {
+      clearTimeout(holdTimer)
+      document.removeEventListener(Params.eventEnd, finish)
+      if (Params.eventCanceled) document.removeEventListener(Params.eventCanceled, finish)
+      if (held) return
+      editorCalls.toggleAutoDraw()
+    }
+    document.addEventListener(Params.eventEnd, finish)
+    if (Params.eventCanceled) document.addEventListener(Params.eventCanceled, finish)
   })
   refs.guidesButton?.addEventListener(Params.eventStart, (e) => {
     preventDefault(e)

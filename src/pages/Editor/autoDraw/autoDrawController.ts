@@ -2,6 +2,7 @@ import Params from 'main/Params'
 import { TOUCH_TYPE_STYLUS } from 'main/constants'
 import type { EditorCanvasState, EditorState, PointerTouchEvent } from '../editorTypes'
 import { canvasToClientCoords } from '../editorViewport'
+import { getAutoDrawSettings } from './autoDrawSettings'
 import { createAutoDrawWalk, type AutoDrawSample } from './autoDrawWalk'
 
 export const AUTO_DRAW_SAMPLE_MS = 1000 / 120
@@ -63,7 +64,7 @@ export const createAutoDrawController = ({
   let virtualTime = 0
   let startedToolName = ''
   let lastEvent: PointerTouchEvent | null = null
-  let walk = createAutoDrawWalk({ width: 1, height: 1 })
+  let walk = createAutoDrawWalk({ width: 1, height: 1, settings: getAutoDrawSettings })
 
   const toPointerEvent = (sample: AutoDrawSample, timeStamp: number): PointerTouchEvent => {
     const { clientX, clientY } = canvasToClientCoords(state, initialCanvas, sample.x, sample.y)
@@ -192,6 +193,7 @@ export const createAutoDrawController = ({
       height: state.canvas.height,
       seed: (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0,
       pxScale: Params.pxScale || 1,
+      settings: getAutoDrawSettings,
     })
     onActiveChange(true)
     frameId = requestFrame(onFrame)

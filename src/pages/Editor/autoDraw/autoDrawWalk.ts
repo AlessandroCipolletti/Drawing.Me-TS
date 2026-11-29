@@ -1,3 +1,9 @@
+import {
+  DEFAULT_AUTODRAW_SETTINGS,
+  normalizeAutoDrawSettings,
+  type AutoDrawSettings,
+} from './autoDrawSettings'
+
 /** Canvas backing-store pixels per 120 Hz sample, before device pixel ratio. */
 const AUTO_DRAW_MIN_CANVAS_STEP = 2.5
 const AUTO_DRAW_MAX_CANVAS_STEP = 32
@@ -44,11 +50,12 @@ const steerAngle = (current: number, target: number, amount: number) => {
   return current + diff * amount
 }
 
-export const autoDrawStepLimits = (pxScale = 1) => {
+export const autoDrawStepLimits = (pxScale = 1, speed = 0.5) => {
   const px = Math.max(0.1, pxScale || 1)
+  const factor = 0.35 + clamp(speed, 0, 1) * 1.3
   return {
-    min: AUTO_DRAW_MIN_CANVAS_STEP * px,
-    max: AUTO_DRAW_MAX_CANVAS_STEP * px,
+    min: AUTO_DRAW_MIN_CANVAS_STEP * px * factor,
+    max: AUTO_DRAW_MAX_CANVAS_STEP * px * factor,
   }
 }
 
@@ -67,11 +74,13 @@ export const createAutoDrawWalk = ({
   height,
   seed = 1,
   pxScale = 1,
+  settings,
 }: {
   width: number
   height: number
   seed?: number
   pxScale?: number
+  settings?: () => AutoDrawSettings
 }): AutoDrawWalk => {
   const rng = createMulberry32(seed)
   const minX = 0.5
@@ -85,31 +94,41 @@ export const createAutoDrawWalk = ({
     kind: 'arc' | 'straight'
     sign: number
     radius: number
+    bend: number
     angleLeft: number
     distanceLeft: number
   }> = []
   let stepLen = 0
   let speedTarget = 0
+  let speedUnit = 0.5
   let stepsUntilSpeed = 1
-  let forceTarget = 0.45
-  let force = 0.45
-  let altitudeTarget = 0.9
+  let forceTarget = 0.22
+  let force = 0.22
+  let forcePhaseLeft = 1
+  let forceBand = 0
+  let forceUnit = 0.3
   let altitudeAngle = 0.9
   let azimuthAngle = rng() * TAU
   let twist = rng() * TAU
   let tangentialTarget = 0
   let tangentialPressure = 0
   let primed = false
+  let activeTuning: AutoDrawSettings = { ...DEFAULT_AUTODRAW_SETTINGS }
   const shorter = Math.min(maxX - minX, maxY - minY)
+
+  const curveScaleNow = () => 0.25 + clamp(activeTuning.curves, 0, 1) * 1.5
 
   const enqueueArc = (turn: number, length: number, maxStep: number) => {
     const minRadius = maxStep * 2.2
-    let radius = Math.abs(length / turn)
+    let radius = Math.abs(length / Math.max(0.05, Math.abs(turn)))
     if (radius < minRadius) radius = minRadius
+    const sign = turn < 0 ? -1 : 1
+    const scale = Math.max(0.05, curveScaleNow())
     segments.push({
       kind: 'arc',
-      sign: turn < 0 ? -1 : 1,
+      sign,
       radius,
+      bend: sign / radius / scale,
       angleLeft: length / radius,
       distanceLeft: 0,
     })
@@ -120,43 +139,73 @@ export const createAutoDrawWalk = ({
       kind: 'straight',
       sign: 1,
       radius: 1,
+      bend: 0,
       angleLeft: 0,
       distanceLeft: length,
     })
   }
 
-  const sign = () => (rng() < 0.5 ? -1 : 1)
+  const signed = () => (rng() < 0.5 ? -1 : 1)
 
   const pickPhrase = (maxStep: number) => {
+    const curveScale = 0.25 + clamp(activeTuning.curves, 0, 1) * 1.5
+    const loopChance = clamp(activeTuning.loops, 0, 1)
+    const straightChance = clamp(activeTuning.straights, 0, 1)
     const roll = rng()
-    if (roll < 0.3) {
-      enqueueArc(sign() * (0.35 + rng() * 0.85), shorter * (0.16 + rng() * 0.24), maxStep)
-    } else if (roll < 0.55) {
-      enqueueArc(sign() * (1.05 + rng() * 1.5), shorter * (0.07 + rng() * 0.14), maxStep)
-    } else if (roll < 0.78) {
-      const bends = 2 + Math.floor(rng() * 4)
-      let bendSign = sign()
-      for (let i = 0; i < bends; i++) {
-        enqueueArc(bendSign * (0.55 + rng() * 1.15), shorter * (0.035 + rng() * 0.07), maxStep)
-        bendSign = -bendSign
-      }
-    } else if (roll < 0.9) {
+    if (roll < loopChance) {
       const radius = Math.max(shorter * (0.055 + rng() * 0.08), maxStep * 2.2)
+      const scale = Math.max(0.05, curveScaleNow())
+      const loopSign = signed()
       segments.push({
         kind: 'arc',
-        sign: sign(),
+        sign: loopSign,
         radius,
+        bend: loopSign / radius / scale,
         angleLeft: TAU * (0.7 + rng() * 0.4),
         distanceLeft: 0,
       })
-      enqueueArc(sign() * (0.4 + rng() * 0.9), shorter * (0.08 + rng() * 0.12), maxStep)
+      enqueueArc(
+        signed() * (0.4 + rng() * 0.9) * curveScale,
+        shorter * (0.08 + rng() * 0.12),
+        maxStep
+      )
+      return
+    }
+    const afterLoop = (roll - loopChance) / Math.max(0.001, 1 - loopChance)
+    if (afterLoop < straightChance) {
+      enqueueStraight(shorter * (0.04 + straightChance * 0.16 + rng() * 0.06))
+      return
+    }
+    const rest = (afterLoop - straightChance) / Math.max(0.001, 1 - straightChance)
+    if (rest < 0.4) {
+      enqueueArc(
+        signed() * (0.35 + rng() * 0.85) * curveScale,
+        shorter * (0.16 + rng() * 0.24),
+        maxStep
+      )
+    } else if (rest < 0.72) {
+      enqueueArc(
+        signed() * (1.05 + rng() * 1.5) * curveScale,
+        shorter * (0.07 + rng() * 0.14),
+        maxStep
+      )
     } else {
-      enqueueStraight(shorter * (0.05 + rng() * 0.12))
+      const bends = 2 + Math.floor(rng() * 4)
+      let bendSign = signed()
+      for (let i = 0; i < bends; i++) {
+        enqueueArc(
+          bendSign * (0.55 + rng() * 1.15) * curveScale,
+          shorter * (0.035 + rng() * 0.07),
+          maxStep
+        )
+        bendSign = -bendSign
+      }
     }
   }
 
   const next = (options?: AutoDrawStepOptions): AutoDrawSample => {
-    const limits = autoDrawStepLimits(options?.pxScale ?? pxScale)
+    activeTuning = normalizeAutoDrawSettings(settings?.() ?? DEFAULT_AUTODRAW_SETTINGS)
+    const limits = autoDrawStepLimits(options?.pxScale ?? pxScale, activeTuning.speed)
     if (!primed) {
       primed = true
       stepLen = (limits.min + limits.max) / 2
@@ -165,15 +214,18 @@ export const createAutoDrawWalk = ({
 
     stepsUntilSpeed -= 1
     if (stepsUntilSpeed <= 0) {
-      speedTarget = limits.min + (limits.max - limits.min) * rng()
+      speedUnit = rng()
       stepsUntilSpeed = 16 + Math.floor(rng() * 70)
     }
-    stepLen = clamp(stepLen + (speedTarget - stepLen) * 0.1, limits.min, limits.max)
+    const span = (limits.max - limits.min) * activeTuning.variation
+    const low = (limits.min + limits.max) / 2 - span / 2
+    speedTarget = low + span * speedUnit
+    stepLen = clamp(stepLen + (speedTarget - stepLen) * 0.18, limits.min, limits.max)
 
     if (segments.length === 0) pickPhrase(limits.max)
     const segment = segments[0]
     if (segment.kind === 'arc') {
-      const turn = clamp((segment.sign * stepLen) / segment.radius, -0.42, 0.42)
+      const turn = clamp(segment.bend * curveScaleNow() * stepLen, -0.42, 0.42)
       heading += turn
       segment.angleLeft -= Math.abs(turn)
       if (segment.angleLeft <= 0) segments.shift()
@@ -209,24 +261,33 @@ export const createAutoDrawWalk = ({
     x = clamp(nx, minX, maxX)
     y = clamp(ny, minY, maxY)
 
+    forcePhaseLeft -= 1
+    if (forcePhaseLeft <= 0) {
+      const pick = rng()
+      forceBand = pick < 0.62 ? 0 : pick < 0.9 ? 1 : 2
+      forceUnit = rng()
+      forcePhaseLeft = 20 + Math.floor(rng() * 80)
+    }
+    const light = 0.14 + forceUnit * 0.16
+    const mid = 0.28 + forceUnit * 0.2
+    const hard = 0.52 + forceUnit * 0.32
+    const base = forceBand === 0 ? light : forceBand === 1 ? mid : hard
     forceTarget = clamp(
-      forceTarget + (rng() - 0.5) * 0.16,
+      base + (activeTuning.pressure - 0.35) * 0.9,
       AUTO_DRAW_FORCE_MIN,
       AUTO_DRAW_FORCE_MAX
     )
-    force = clamp(force + (forceTarget - force) * 0.22, AUTO_DRAW_FORCE_MIN, AUTO_DRAW_FORCE_MAX)
-    altitudeTarget = clamp(
-      altitudeTarget + (rng() - 0.5) * 0.12,
-      AUTO_DRAW_ALTITUDE_MIN,
-      AUTO_DRAW_ALTITUDE_MAX
-    )
+    force = clamp(force + (forceTarget - force) * 0.12, AUTO_DRAW_FORCE_MIN, AUTO_DRAW_FORCE_MAX)
+    const tiltCenter =
+      AUTO_DRAW_ALTITUDE_MIN + (AUTO_DRAW_ALTITUDE_MAX - AUTO_DRAW_ALTITUDE_MIN) * activeTuning.tilt
     altitudeAngle = clamp(
-      altitudeAngle + (altitudeTarget - altitudeAngle) * 0.2,
+      altitudeAngle + (tiltCenter - altitudeAngle) * 0.08 + (rng() - 0.5) * 0.015,
       AUTO_DRAW_ALTITUDE_MIN,
       AUTO_DRAW_ALTITUDE_MAX
     )
-    azimuthAngle = wrapPositive(azimuthAngle + (rng() - 0.5) * 0.18)
-    twist = wrapPositive(twist + (rng() - 0.5) * 0.14)
+    const spin = 0.02 + activeTuning.twist * 0.28
+    azimuthAngle = wrapPositive(azimuthAngle + (rng() - 0.5) * spin)
+    twist = wrapPositive(twist + (rng() - 0.5) * spin * 0.75)
     tangentialTarget = clamp(
       tangentialTarget + (rng() - 0.5) * 0.08,
       -AUTO_DRAW_TANGENTIAL_LIMIT,
