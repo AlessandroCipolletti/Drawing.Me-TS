@@ -61,8 +61,51 @@
   color: var(--text-primary, #0f172a);
 }
 
-.auto-draw-modal__row {
-  margin-bottom: 0.7rem;
+.auto-draw-modal__trace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.85rem;
+  min-height: 2.4rem;
+  font-family: 'Poppins-Medium', sans-serif;
+  font-size: 0.95rem;
+  color: var(--text-primary, #0f172a);
+  cursor: pointer;
+}
+
+.auto-draw-modal__trace.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.auto-draw-modal__trace-knob {
+  width: 2.6rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.18);
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.auto-draw-modal__trace-knob::after {
+  content: '';
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+
+.auto-draw-modal__trace.is-on .auto-draw-modal__trace-knob {
+  background: var(--editor-active-bg, #0f172a);
+}
+
+.auto-draw-modal__trace.is-on .auto-draw-modal__trace-knob::after {
+  left: 1.3rem;
 }
 
 .auto-draw-modal__label {
@@ -85,8 +128,14 @@
   height: 1.35rem;
 }
 
-.auto-draw-modal__run {
+.auto-draw-modal__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
   margin-top: 0.35rem;
+}
+
+.auto-draw-modal__run {
   height: 3.1rem;
   border-radius: 999px;
   display: flex;
@@ -97,4 +146,15 @@
   font-family: 'Poppins-Medium', sans-serif;
   font-size: 1.05rem;
   cursor: pointer;
+}
+
+.auto-draw-modal__stop {
+  background: transparent;
+  color: var(--text-primary, #0f172a);
+  border: 1px solid rgba(15, 23, 42, 0.22);
+}
+
+.auto-draw-modal__run.is-disabled {
+  opacity: 0.35;
+  cursor: default;
 }

@@ -4,6 +4,7 @@ import type { EditorCanvasState, EditorState, PointerTouchEvent } from '../edito
 import { canvasToClientCoords } from '../editorViewport'
 import { getAutoDrawSettings } from './autoDrawSettings'
 import { createAutoDrawWalk, type AutoDrawSample } from './autoDrawWalk'
+import { getTraceGuide, refreshTraceSnapshot } from './autoDrawTrace'
 
 export const AUTO_DRAW_SAMPLE_MS = 1000 / 120
 const MAX_FRAME_MS = 50
@@ -64,7 +65,12 @@ export const createAutoDrawController = ({
   let virtualTime = 0
   let startedToolName = ''
   let lastEvent: PointerTouchEvent | null = null
-  let walk = createAutoDrawWalk({ width: 1, height: 1, settings: getAutoDrawSettings })
+  let walk = createAutoDrawWalk({
+    width: 1,
+    height: 1,
+    settings: getAutoDrawSettings,
+    trace: getTraceGuide,
+  })
 
   const toPointerEvent = (sample: AutoDrawSample, timeStamp: number): PointerTouchEvent => {
     const { clientX, clientY } = canvasToClientCoords(state, initialCanvas, sample.x, sample.y)
@@ -188,12 +194,14 @@ export const createAutoDrawController = ({
     accumulator = 0
     lastFrameTime = 0
     virtualTime = 0
+    refreshTraceSnapshot()
     walk = createAutoDrawWalk({
       width: state.canvas.width,
       height: state.canvas.height,
       seed: (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0,
       pxScale: Params.pxScale || 1,
       settings: getAutoDrawSettings,
+      trace: getTraceGuide,
     })
     onActiveChange(true)
     frameId = requestFrame(onFrame)

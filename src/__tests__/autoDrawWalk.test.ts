@@ -8,6 +8,10 @@ import {
   autoDrawStepLimits,
   createAutoDrawWalk,
 } from 'pages/Editor/autoDraw/autoDrawWalk'
+import {
+  DEFAULT_AUTODRAW_SETTINGS,
+  normalizeAutoDrawSettings,
+} from 'pages/Editor/autoDraw/autoDrawSettings'
 
 const distance = (ax: number, ay: number, bx: number, by: number) => Math.hypot(bx - ax, by - ay)
 
@@ -107,5 +111,57 @@ describe('autoDrawWalk', () => {
       strongestCurl = Math.max(strongestCurl, Math.abs(accumulated))
     }
     expect(strongestCurl).toBeGreaterThan(2)
+  })
+})
+
+describe('autoDraw trace layer below', () => {
+  const traceSettings = (speed: number, traceBelow: boolean) =>
+    normalizeAutoDrawSettings({
+      ...DEFAULT_AUTODRAW_SETTINGS,
+      speed,
+      variation: 0,
+      loops: 0,
+      straights: 0,
+      traceBelow,
+    })
+
+  const run = (speed: number, traceBelow: boolean, alphaAt?: (x: number, y: number) => number) => {
+    const walk = createAutoDrawWalk({
+      width: 4000,
+      height: 4000,
+      seed: 5,
+      pxScale: 2,
+      settings: () => traceSettings(speed, traceBelow),
+      trace: alphaAt ? () => ({ alphaAt }) : undefined,
+    })
+    return Array.from({ length: 280 }, () => walk.next())
+  }
+
+  const meanDistanceToBlob = (samples: Array<{ x: number; y: number }>) =>
+    samples.reduce((sum, sample) => sum + Math.hypot(sample.x - 2600, sample.y - 2000), 0) /
+    samples.length
+
+  const blob = (x: number, y: number) => {
+    const dx = x - 2600
+    const dy = y - 2000
+    return dx * dx + dy * dy < 80 * 80 ? 1 : 0
+  }
+
+  it('ignores the layer below unless tracing is on, and ignores a blank layer', () => {
+    const off = run(0.7, false, blob).map((sample) => [sample.x, sample.y])
+    const withoutGuide = run(0.7, false).map((sample) => [sample.x, sample.y])
+    const blank = run(0.7, true, () => 0).map((sample) => [sample.x, sample.y])
+    expect(off).toEqual(withoutGuide)
+    expect(blank).toEqual(off)
+  })
+
+  it('is pulled by a cluster at every speed, and stays closer when slow', () => {
+    const slowOff = meanDistanceToBlob(run(0.15, false))
+    const slowOn = meanDistanceToBlob(run(0.15, true, blob))
+    const fastOff = meanDistanceToBlob(run(0.85, false))
+    const fastOn = meanDistanceToBlob(run(0.85, true, blob))
+    expect(slowOn).toBeLessThan(slowOff)
+    expect(fastOn).toBeLessThan(fastOff)
+    expect(slowOn).toBeLessThan(fastOn)
   })
 })

@@ -1,5 +1,5 @@
 import { h } from 'ui/jsx-runtime'
-import type { AutoDrawSettings } from './autoDrawSettings'
+import type { AutoDrawSliderKey } from './autoDrawSettings'
 
 interface AutoDrawSliderRefs {
   slider: HTMLElement | null
@@ -11,18 +11,20 @@ interface AutoDrawModalRefs {
   root: HTMLElement | null
   card: HTMLElement | null
   closeButton: HTMLElement | null
-  runButton: HTMLElement | null
-  sliders: Record<keyof AutoDrawSettings, AutoDrawSliderRefs>
+  startButton: HTMLElement | null
+  stopButton: HTMLElement | null
+  traceToggle: HTMLElement | null
+  sliders: Record<AutoDrawSliderKey, AutoDrawSliderRefs>
 }
 
-const LEFT_SLIDERS: Array<{ key: keyof AutoDrawSettings; label: string }> = [
+const LEFT_SLIDERS: Array<{ key: AutoDrawSliderKey; label: string }> = [
   { key: 'speed', label: 'Speed' },
   { key: 'variation', label: 'Variation' },
   { key: 'curves', label: 'Curves' },
   { key: 'loops', label: 'Loops' },
 ]
 
-const RIGHT_SLIDERS: Array<{ key: keyof AutoDrawSettings; label: string }> = [
+const RIGHT_SLIDERS: Array<{ key: AutoDrawSliderKey; label: string }> = [
   { key: 'pressure', label: 'Pressure' },
   { key: 'tilt', label: 'Tilt' },
   { key: 'twist', label: 'Twist' },
@@ -37,9 +39,11 @@ export const createAutoDrawModalRefs = (): AutoDrawModalRefs => ({
   root: null,
   card: null,
   closeButton: null,
-  runButton: null,
+  startButton: null,
+  stopButton: null,
+  traceToggle: null,
   sliders: Object.fromEntries(ALL_SLIDERS.map(({ key }) => [key, emptySlider()])) as Record<
-    keyof AutoDrawSettings,
+    AutoDrawSliderKey,
     AutoDrawSliderRefs
   >,
 })
@@ -49,7 +53,7 @@ const SliderColumn = ({
   sliders,
 }: {
   refs: AutoDrawModalRefs
-  sliders: Array<{ key: keyof AutoDrawSettings; label: string }>
+  sliders: Array<{ key: AutoDrawSliderKey; label: string }>
 }) => (
   <div class="auto-draw-modal__column">
     {sliders.map(({ key, label }) => (
@@ -105,18 +109,41 @@ export const AutoDrawModalView = ({ refs }: { refs: AutoDrawModalRefs }) => (
           ×
         </div>
       </div>
+      <div
+        class="auto-draw-modal__trace"
+        role="switch"
+        aria-checked="false"
+        aria-disabled="true"
+        ref={(el) => {
+          refs.traceToggle = el
+        }}
+      >
+        <span>Trace layer below</span>
+        <span class="auto-draw-modal__trace-knob" />
+      </div>
       <div class="auto-draw-modal__columns">
         <SliderColumn refs={refs} sliders={LEFT_SLIDERS} />
         <SliderColumn refs={refs} sliders={RIGHT_SLIDERS} />
       </div>
-      <div
-        class="auto-draw-modal__run"
-        role="button"
-        ref={(el) => {
-          refs.runButton = el
-        }}
-      >
-        Start
+      <div class="auto-draw-modal__actions">
+        <div
+          class="auto-draw-modal__run"
+          role="button"
+          ref={(el) => {
+            refs.startButton = el
+          }}
+        >
+          Start
+        </div>
+        <div
+          class="auto-draw-modal__run auto-draw-modal__stop"
+          role="button"
+          ref={(el) => {
+            refs.stopButton = el
+          }}
+        >
+          Stop
+        </div>
       </div>
     </div>
   </div>

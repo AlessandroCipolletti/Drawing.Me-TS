@@ -3,6 +3,7 @@ import {
   normalizeAutoDrawSettings,
   type AutoDrawSettings,
 } from './autoDrawSettings'
+import { steerHeadingTowardInk } from './autoDrawTrace'
 
 /** Canvas backing-store pixels per 120 Hz sample, before device pixel ratio. */
 const AUTO_DRAW_MIN_CANVAS_STEP = 2.5
@@ -75,12 +76,14 @@ export const createAutoDrawWalk = ({
   seed = 1,
   pxScale = 1,
   settings,
+  trace,
 }: {
   width: number
   height: number
   seed?: number
   pxScale?: number
   settings?: () => AutoDrawSettings
+  trace?: () => { alphaAt: (x: number, y: number) => number } | null
 }): AutoDrawWalk => {
   const rng = createMulberry32(seed)
   const minX = 0.5
@@ -234,6 +237,12 @@ export const createAutoDrawWalk = ({
       if (segment.distanceLeft <= 0) segments.shift()
     }
     heading += (rng() - 0.5) * 0.01
+    if (activeTuning.traceBelow) {
+      const guide = trace?.()
+      if (guide) {
+        heading = steerHeadingTowardInk(heading, x, y, stepLen, activeTuning.speed, guide.alphaAt)
+      }
+    }
 
     const pad = limits.max * 1.25
     let steerX = 0

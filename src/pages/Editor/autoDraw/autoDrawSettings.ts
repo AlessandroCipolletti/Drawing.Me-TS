@@ -7,6 +7,7 @@ export interface AutoDrawSettings {
   tilt: number
   twist: number
   straights: number
+  traceBelow: boolean
 }
 
 export const DEFAULT_AUTODRAW_SETTINGS: AutoDrawSettings = {
@@ -18,6 +19,7 @@ export const DEFAULT_AUTODRAW_SETTINGS: AutoDrawSettings = {
   tilt: 0.45,
   twist: 0.5,
   straights: 0.12,
+  traceBelow: false,
 }
 
 const STORAGE_KEY = 'drawith-auto-draw'
@@ -28,7 +30,7 @@ const clamp01 = (value: number, fallback: number) =>
 export const normalizeAutoDrawSettings = (
   value?: Partial<AutoDrawSettings> | null
 ): AutoDrawSettings => {
-  const read = (key: keyof AutoDrawSettings) =>
+  const read = (key: Exclude<keyof AutoDrawSettings, 'traceBelow'>) =>
     clamp01(value?.[key] ?? DEFAULT_AUTODRAW_SETTINGS[key], DEFAULT_AUTODRAW_SETTINGS[key])
   return {
     speed: read('speed'),
@@ -39,6 +41,7 @@ export const normalizeAutoDrawSettings = (
     tilt: read('tilt'),
     twist: read('twist'),
     straights: read('straights'),
+    traceBelow: value?.traceBelow === true,
   }
 }
 
@@ -63,7 +66,18 @@ const load = (): AutoDrawSettings => {
 
 export const getAutoDrawSettings = (): AutoDrawSettings => load()
 
-export const updateAutoDrawSetting = (key: keyof AutoDrawSettings, value: number) => {
+export type AutoDrawSliderKey = Exclude<keyof AutoDrawSettings, 'traceBelow'>
+
+export const setAutoDrawTraceBelow = (enabled: boolean) => {
+  current = normalizeAutoDrawSettings({ ...load(), traceBelow: enabled })
+  try {
+    localStorage?.setItem(STORAGE_KEY, JSON.stringify(current))
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
+
+export const updateAutoDrawSetting = (key: AutoDrawSliderKey, value: number) => {
   current = normalizeAutoDrawSettings({ ...load(), [key]: value })
   try {
     localStorage?.setItem(STORAGE_KEY, JSON.stringify(current))

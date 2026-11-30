@@ -35,8 +35,8 @@ import { clampSignedIntensity, isEffectBrushToolName } from 'pages/Editor/effect
 import { timing, spacing } from 'main/Theme'
 import {
   mountAutoDrawModal,
-  openAutoDrawModal,
   syncAutoDrawModalRunning,
+  toggleAutoDrawModal,
 } from 'pages/Editor/autoDraw/autoDrawModal'
 import {
   mountGuidesPanel,
@@ -609,20 +609,7 @@ const initDom = async (container: HTMLElement) => {
   syncGuidesToolbarChrome()
   refs.autoDrawButton?.addEventListener(Params.eventStart, (event) => {
     preventDefault(event)
-    let held = false
-    const holdTimer = setTimeout(() => {
-      held = true
-      openAutoDrawModal()
-    }, 420)
-    const finish = () => {
-      clearTimeout(holdTimer)
-      document.removeEventListener(Params.eventEnd, finish)
-      if (Params.eventCanceled) document.removeEventListener(Params.eventCanceled, finish)
-      if (held) return
-      editorCalls.toggleAutoDraw()
-    }
-    document.addEventListener(Params.eventEnd, finish)
-    if (Params.eventCanceled) document.addEventListener(Params.eventCanceled, finish)
+    toggleAutoDrawModal()
   })
   refs.guidesButton?.addEventListener(Params.eventStart, (e) => {
     preventDefault(e)
